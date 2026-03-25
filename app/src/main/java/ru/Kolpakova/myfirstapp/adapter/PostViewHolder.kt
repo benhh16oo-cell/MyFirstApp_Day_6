@@ -1,15 +1,17 @@
 package ru.Kolpakova.myfirstapp.adapter
 
+import android.view.View
+import android.widget.PopupMenu
 import androidx.recyclerview.widget.RecyclerView
 import ru.Kolpakova.myfirstapp.R
 import ru.Kolpakova.myfirstapp.databinding.CardPostBinding
 import ru.Kolpakova.myfirstapp.dto.Post
 import java.text.DecimalFormat
 
+
 class PostViewHolder(
     private val binding: CardPostBinding,
-    private val onLikeClickListener: (Post) -> Unit,
-    private val onShareClickListener: (Post) -> Unit
+    private val listener: OnPostInteractionListener
 ) : RecyclerView.ViewHolder(binding.root) {
 
     fun bind(post: Post) {
@@ -18,43 +20,56 @@ class PostViewHolder(
             published.text = post.published
             content.text = post.content
 
-            // Форматируем счетчики (можно вынести в отдельную функцию)
-            likeCount.text = formatCount(post.likes)
-            shareCount.text = formatCount(post.shares)
-            viewsCount.text = formatCount(post.views)
+            // Для кнопки лайка используем isChecked и текст
+            like.isChecked = post.likedByMe
+            like.text = formatCount(post.likes)
 
-            // Устанавливаем иконку лайка
-            if (post.likedByMe) {
-                like.setImageResource(R.drawable.heart_svg_icon)
-            } else {
-                like.setImageResource(R.drawable.like)
-            }
+            // Для репоста и просмотров - только текст
+            share.text = formatCount(post.shares)
+            views.text = formatCount(post.views)
 
             // Обработчики кликов
             like.setOnClickListener {
-                onLikeClickListener(post)
+                listener.onLike(post)
             }
 
             share.setOnClickListener {
-                onShareClickListener(post)
-            }
-
-            // Для исследования (можно оставить или убрать)
-            menu.setOnClickListener {
-                android.widget.Toast.makeText(
-                    itemView.context,
-                    "Меню поста ${post.id}",
-                    android.widget.Toast.LENGTH_SHORT
-                ).show()
+                listener.onShare(post)
             }
 
             avatar.setOnClickListener {
-                android.widget.Toast.makeText(
-                    itemView.context,
-                    "Профиль автора ${post.author}",
-                    android.widget.Toast.LENGTH_SHORT
-                ).show()
+                listener.onAvatarClick(post)
             }
+
+            menu.setOnClickListener { view ->
+                showPopupMenu(view, post)
+            }
+        }
+    }
+
+
+    private fun showPopupMenu(anchor: View, post: Post) {
+        PopupMenu(anchor.context, anchor).apply {
+            // Загружаем меню из ресурса
+            inflate(R.menu.post_menu)
+
+            // Обрабатываем выбор пунктов
+            setOnMenuItemClickListener { menuItem ->
+                when (menuItem.itemId) {
+                    R.id.edit -> {
+                        listener.onEdit(post)
+                        true
+                    }
+
+                    R.id.remove -> {
+                        listener.onRemove(post)
+                        true
+                    }
+
+                    else -> false
+                }
+            }
+            show()
         }
     }
 
@@ -65,18 +80,20 @@ class PostViewHolder(
                 if (millions % 1.0 == 0.0) {
                     "${millions.toInt()}M"
                 } else {
-                    java.text.DecimalFormat(".").format(millions) + "M"
+                    DecimalFormat(".").format(millions) + "M"
                 }
             }
+
             count >= 10_000 -> "${count / 1000}K"
             count >= 1_000 -> {
                 val thousands = count / 1000.0
                 if (thousands % 1.0 == 0.0) {
                     "${thousands.toInt()}K"
                 } else {
-                    java.text.DecimalFormat(".").format(thousands) + "K"
+                    DecimalFormat(".").format(thousands) + "K"
                 }
             }
+
             else -> count.toString()
         }
     }
